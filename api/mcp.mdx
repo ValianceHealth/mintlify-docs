@@ -133,8 +133,15 @@ The tools that are not an API read are:
 
 A tool's own failure (a case or procedure not found in your organization, or
 invalid arguments) is a normal result with `isError: true` and a fixed message.
-A call to a tool that is not listed for you is the JSON-RPC error `-32602`
-`Unknown tool`. Each call is checked again, so a tool whose module you lost
+An argument the tool does not take is refused with the names it does take, and
+an API tool's body fields sent outside `body` are refused with a line that says
+to put them inside it. A call to a tool that is not listed for you is the
+JSON-RPC error `-32602` `Unknown tool`; when one or more of your listed tools
+has a name close to the one you sent, `data.closest` names up to three of them.
+A failed result may carry `_meta.error_class`, a fixed code for the kind of
+failure (for example `refused_org_filter`, `db_42703` or `invalid_arguments`),
+never text from the result.
+Each call is checked again, so a tool whose module you lost
 after you listed the tools gets the same error. When that check cannot run (a
 brief outage), the call is the JSON-RPC error `-32603`
 `Access could not be checked. Try again.`: retry it.
