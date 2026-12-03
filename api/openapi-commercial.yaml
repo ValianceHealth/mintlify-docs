@@ -3200,8 +3200,8 @@ paths:
       description: 'Translate a concept code from one vocabulary into another.
 
 
-        Targets are restricted to vocabularies actually loaded in this OMOP install. A target that is
-        not loaded — ICD-11, for example — is **refused with a 400**, never answered with an empty list:
+        Targets are restricted to vocabularies loaded in this OMOP install that something maps into. Any
+        other target — ICD-11, for example — is **refused with a 400**, never answered with an empty list:
         empty means "no equivalent exists", which is a different and wrong answer.
 
 
@@ -4034,12 +4034,12 @@ paths:
 
 
         Supported vocabularies: ICD10, ICD10CM, ICD10PCS, ICD9CM, ICD9Proc, SNOMED, CPT4, HCPCS, RxNorm,
-        RxNorm Extension, OPCS4, DRG, LOINC, ICDO3, ATC, MediAsas DRG.
+        RxNorm Extension, OPCS4, DRG, LOINC, ICDO3, ATC, MediAsas DRG, ICD11.
 
 
         A search with no `vocabularies` filter scans ICD10, ICD10CM, ICD10PCS, ICD9CM, ICD9Proc, SNOMED,
-        CPT4, HCPCS, RxNorm, RxNorm Extension. ATC, DRG, ICDO3, LOINC, MediAsas DRG, OPCS4 are supported
-        but must be requested by name.
+        CPT4, HCPCS, RxNorm, RxNorm Extension. ATC, DRG, ICD11, ICDO3, LOINC, MediAsas DRG, OPCS4 are
+        supported but must be requested by name.
 
 
         Supported domains: Condition, Procedure, Drug, Measurement, Observation, Device, Specimen.'
@@ -6652,13 +6652,15 @@ components:
       description: 'Input to `/translate`.
 
 
-        Both vocabularies are ChoiceFields over the LOADED partitions, so an
+        Both vocabularies are ChoiceFields over `TRANSLATION_VOCABULARIES`, so a
 
-        unloaded target (ICD-11) is refused at validation with a 400 naming the
+        vocabulary with no `Maps to` edges (ICD-11, loaded but not yet mapped) is
 
-        supported set. That refusal is the feature: answering with an empty list
+        refused at validation with a 400 naming the supported set. That refusal is
 
-        would say "no equivalent exists", which is a different and wrong answer.'
+        the feature: answering with an empty list would say "no equivalent
+
+        exists", which is a different and wrong answer.'
       properties:
         concept_code:
           type: string
@@ -6704,8 +6706,8 @@ components:
         target_vocabulary:
           allOf:
           - $ref: '#/components/schemas/TargetVocabularyEnum'
-          description: 'Vocabulary to translate into. Must be loaded in this OMOP install. ICD-11 is NOT
-            loaded — it exists here only as a rulebook, not a mapped vocabulary — so it is refused rather
+          description: 'Vocabulary to translate into. Must be loaded in this OMOP install and mapped to
+            the others. ICD-11 is loaded, but nothing maps into or out of it yet, so it is refused rather
             than answered with nothing.
 
 
