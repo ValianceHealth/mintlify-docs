@@ -2357,11 +2357,12 @@ paths:
         ` naming the model. The GPT-5.x models are the ones\nthis reaches: their latency on an identical\
         \ prompt varies widely, measured\nbetween 1.4s and 106.2s. A streamed request is not subject to\
         \ that budget at\nall, because output arrives continuously — so for long generations send\n`stream=true`\
-        \ together with `redact_only=true`.\n\n**`max_tokens` minimums.** The GPT-5.x models refuse anything\
+        \ together with `redact_only=true`. A streamed answer may carry\ntool calls: each arrives whole,\
+        \ once its arguments are complete.\n\n**`max_tokens` minimums.** The GPT-5.x models refuse anything\
         \ below **16** and\nthe request is rejected with `400` before it reaches the provider. Other model\n\
         families have no such floor.\n\n**Not supported** (refused, not silently dropped): streaming while\
-        \ re-hydrating\n(`stream` with `redact_only=false`), tools combined with `stream`, non-text\n\
-        content parts, forcing a specific tool via `tool_choice`, and the deprecated\n`functions`/`function_call`\
+        \ re-hydrating\n(`stream` with `redact_only=false`, with or without tools), non-text\ncontent\
+        \ parts, forcing a specific tool via `tool_choice`, and the deprecated\n`functions`/`function_call`\
         \ form.\n    "
       summary: PHI-safe chat completion (OpenAI-compatible)
       tags:
@@ -2388,12 +2389,15 @@ paths:
         '401':
           description: Authentication required
         '402':
-          description: 'Insufficient prepaid credit (PAID tier only). The worst-case cost of the call
-            -- its input plus max_tokens at the output rate -- is held before the model runs; when the
-            wallet cannot cover that hold the call is refused here and nothing is charged. Top up and
-            retry. Deliberately NOT 401 (the key is valid) and NOT 429 (nothing is rate limited): an SDK
-            that retries a 429 would only hammer a wallet that needs money. `available_minor` is in the
-            wallet''s own minor units.'
+          description: 'Insufficient prepaid credit (PAID tier only). The most the call can cost is held
+            before the model runs: its input counted as the UTF-8 bytes sent to the model (your messages
+            after redaction, tool calls and tool definitions, never more than the model''s context window),
+            an upper bound on its token count, plus max_tokens of output, at the highest rate tier that
+            input can reach. The charge is the real count, and the rest of the hold is released. When
+            the wallet cannot cover the hold the call is refused here and nothing is charged. Top up,
+            or send a smaller max_tokens, and retry. Deliberately NOT 401 (the key is valid) and NOT 429
+            (nothing is rate limited): an SDK that retries a 429 would only hammer a wallet that needs
+            money. `available_minor` is in the wallet''s own minor units.'
         '403':
           description: '`permission_error`: a user login (`api_key_required`), or a `view_as` naming an
             organization the key may not act as (`permission_denied`)
@@ -2403,6 +2407,12 @@ paths:
             organization(s) (the organization has no contract, or the person no grant). The body names
             `module`, `module_label` and `organization_ids`; `/api/v1/llm/` answers in the OpenAI error
             shape and `/api/v1/fhir/` as an OperationOutcome, with the same code.'
+        '413':
+          description: '`too_large_to_deidentify` (`error.code`): a text in the request is longer than
+            1,000,000 characters (a message''s `content` is limited to 100,000 already, so this is a string
+            in the arguments of a tool call), more than the redactor reads. The request never reached
+            a model and nothing was charged. `error.metadata.redaction_receipt.reason` is `too_large_to_deidentify`.
+            Send the text in smaller pieces.'
         '429':
           description: Rate limit or spend limit reached
         '503':
@@ -2484,6 +2494,10 @@ paths:
                   - ping
                   - tools/list
                   - tools/call
+                  - resources/list
+                  - resources/read
+                  - skills/list
+                  - skills/get
                   description: Any other method is error `-32601`.
                 params:
                   type: object
@@ -3200,9 +3214,14 @@ paths:
       description: 'Translate a concept code from one vocabulary into another.
 
 
-        Targets are restricted to vocabularies loaded in this OMOP install that something maps into. Any
-        other target — ICD-11, for example — is **refused with a 400**, never answered with an empty list:
-        empty means "no equivalent exists", which is a different and wrong answer.
+        Source and target may be any vocabulary `GET /api/v1/omop/search/vocabularies/` lists. The source
+        code is matched exactly, so a code that is not in the source vocabulary is a **404** `source_not_found`,
+        and a code that is comes back as `source.resolved_concept` even when nothing maps it.
+
+
+        An empty `results` with `metadata.exhaustive: true` means no equivalent exists. With `exhaustive:
+        false` it means nothing in this install maps this pair (ICD-11 today: loaded, not mapped; or a
+        target with no standard concepts, such as ICD10CM), so the answer is unknown, not none.
 
 
         Results are `Maps to` targets filtered to standard concepts in the target vocabulary, ordered
@@ -6514,6 +6533,7 @@ components:
       - ICDO3
       - ATC
       - MediAsas DRG
+      - ICD11
       type: string
       description: '* `ICD10` - ICD10
 
@@ -6545,7 +6565,9 @@ components:
 
         * `ATC` - ATC
 
-        * `MediAsas DRG` - MediAsas DRG'
+        * `MediAsas DRG` - MediAsas DRG
+
+        * `ICD11` - ICD11'
     SupportedDomainsResponse:
       type: object
       properties:
@@ -6587,6 +6609,7 @@ components:
       - ICDO3
       - ATC
       - MediAsas DRG
+      - ICD11
       type: string
       description: '* `ICD10` - ICD10
 
@@ -6618,7 +6641,9 @@ components:
 
         * `ATC` - ATC
 
-        * `MediAsas DRG` - MediAsas DRG'
+        * `MediAsas DRG` - MediAsas DRG
+
+        * `ICD11` - ICD11'
     TranslateConcept:
       type: object
       properties:
@@ -6652,15 +6677,15 @@ components:
       description: 'Input to `/translate`.
 
 
-        Both vocabularies are ChoiceFields over `TRANSLATION_VOCABULARIES`, so a
+        Both vocabularies are ChoiceFields over `LOADED_VOCABULARIES`, the list
 
-        vocabulary with no `Maps to` edges (ICD-11, loaded but not yet mapped) is
+        `/search/vocabularies/` returns, so the two cannot disagree (VAL-2151:
 
-        refused at validation with a 400 naming the supported set. That refusal is
+        they did, and ICD11 was listed there and refused here). A loaded
 
-        the feature: answering with an empty list would say "no equivalent
+        vocabulary nothing maps into or out of is answered, with
 
-        exists", which is a different and wrong answer.'
+        `metadata.exhaustive: false` on an empty result, never refused.'
       properties:
         concept_code:
           type: string
@@ -6669,7 +6694,9 @@ components:
         source_vocabulary:
           allOf:
           - $ref: '#/components/schemas/SourceVocabularyEnum'
-          description: 'Vocabulary the code belongs to.
+          description: 'Vocabulary the code belongs to, in any case (`icd11` is `ICD11`). The code is
+            matched exactly against this vocabulary''s concept codes (then the curated WHO ICD-10 crosswalk),
+            so a 404 `source_not_found` means it is not there.
 
 
             * `ICD10` - ICD10
@@ -6702,13 +6729,14 @@ components:
 
             * `ATC` - ATC
 
-            * `MediAsas DRG` - MediAsas DRG'
+            * `MediAsas DRG` - MediAsas DRG
+
+            * `ICD11` - ICD11'
         target_vocabulary:
           allOf:
           - $ref: '#/components/schemas/TargetVocabularyEnum'
-          description: 'Vocabulary to translate into. Must be loaded in this OMOP install and mapped to
-            the others. ICD-11 is loaded, but nothing maps into or out of it yet, so it is refused rather
-            than answered with nothing.
+          description: 'Vocabulary to translate into: any vocabulary loaded in this OMOP install, in any
+            case. When nothing maps the pair, an empty `results` comes with `metadata.exhaustive: false`.
 
 
             * `ICD10` - ICD10
@@ -6741,7 +6769,9 @@ components:
 
             * `ATC` - ATC
 
-            * `MediAsas DRG` - MediAsas DRG'
+            * `MediAsas DRG` - MediAsas DRG
+
+            * `ICD11` - ICD11'
       required:
       - concept_code
       - source_vocabulary
