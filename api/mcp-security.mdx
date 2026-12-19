@@ -77,9 +77,14 @@ be accepted again.
 
 ## Size cap
 
-Each result is capped at **50 KB** of text, counted after redaction, so the cut
+Each tool result is capped at **50 KB** of text, counted after redaction, so the cut
 never splits an identifier. A longer result is cut and ends with a line asking
 the assistant to narrow the question (one case, a shorter window, fewer codes).
+
+Skill files are never cut. Each is at most **256 KiB**, and a skill at most 16 MiB.
+`resources/read` returns a file whole. `global_skill_get`, a tool, keeps the 50 KB
+cap on its JSON answer: an answer over it is refused whole and names
+`resources/read`, because a cut JSON answer cannot be parsed.
 
 ## Rate limits
 
@@ -100,3 +105,10 @@ Each `tools/call` writes one audit record:
 
 Never the arguments' text and never the result. Ask your Valiance contact for
 your organization's records.
+
+Each `resources/read` and `skills/get` of a skill writes one record too: the same
+caller fields, the skill, the file and its revision, the outcome and the size. A
+`global_skill_get` call writes both: its `tools/call` record and the skill record.
+The skill and file are recorded only when they name a real one, so the text you
+sent is never written. Listing skills or resources writes none, as listing tools
+writes none.
