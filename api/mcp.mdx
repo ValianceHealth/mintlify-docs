@@ -5,8 +5,8 @@ description: "Connect Claude Code, Codex, Cursor or Microsoft 365 Copilot to Hea
 
 {/* The source of this page is docs/api/mcp.mdx in healthproximate.
     sync-commercial-docs.yml copies it here. Edit it there, not here.
-    tests/mcp_server/test_mcp_docs.py fails the build when the tool table below
-    and the server's non-catalog tools disagree. The API reads are not tabled: the
+    Keep the tool table below in step with the server's non-catalog tools by hand:
+    no test compares them. The API reads are not tabled: the
     x-agent catalog decides them, and tools/list is their documentation. */}
 
 Healthproximate serves Val's read-only tools over the
@@ -130,7 +130,7 @@ The tools that are not an API read are:
 | Tool | What it answers | Inputs |
 | --- | --- | --- |
 | `get_case_details` | One case's clinical and financial summary: age, length of stay, procedure, diagnosis, key financial figures, and its coding (DRG, ICD-10-CM diagnoses, procedure codes). | `case_id` **required** (case UUID or hospital case number); `metric`: `cost`, `revenue`, `profit` or `margin` |
-| `open_cases` | Changes the filters on the Case Explorer page the person has open, and answers how many cases they match. A chat client shows the change; others only get the count. Writes nothing. | `add`: column filters (`column_id`, `operator`, `field_value`); `remove`: column ids to clear; `logic`: `AND` or `OR`; `query`: a case query tree (see `get_case_query_fields`) |
+| `open_cases` | Changes the filters on the person's Case Explorer page, opening it when they are elsewhere, and answers how many cases they match. A chat client shows the change; others only get the count. Writes nothing. | `add`: column filters (`column_id`, `operator`, `field_value`); `remove`: column ids to clear; `logic`: `AND` or `OR`; `query`: a case query tree (see `get_case_query_fields`) |
 | `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. | `add`: column filters; `query`: a case query tree |
 | `get_case_query_fields` | The fields, operators and value kinds a case query tree may use. | none |
 
