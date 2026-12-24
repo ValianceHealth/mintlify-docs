@@ -6426,7 +6426,26 @@ components:
           description: If true, fetch 'Is a' relationships (parent concepts) for each result
         relationship_filters:
           type: object
-          additionalProperties: {}
+          properties:
+            concept_id_2__concept_class_id:
+              type: string
+            concept_id_2__concept_class_id__in:
+              type: array
+              items:
+                type: string
+            concept_id_2__domain_id:
+              type: string
+            concept_id_2__domain_id__in:
+              type: array
+              items:
+                type: string
+            concept_id_2__vocabulary_id:
+              type: string
+            concept_id_2__vocabulary_id__in:
+              type: array
+              items:
+                type: string
+          additionalProperties: false
           description: 'Additional filters for ConceptRelationship query. Allowed keys: concept_id_2__concept_class_id,
             concept_id_2__concept_class_id__in, concept_id_2__vocabulary_id, concept_id_2__vocabulary_id__in,
             concept_id_2__domain_id, concept_id_2__domain_id__in'
