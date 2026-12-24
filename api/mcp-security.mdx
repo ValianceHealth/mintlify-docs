@@ -21,15 +21,16 @@ steps, in this order, whatever the tool and whatever the outcome: **redact**,
   acts as the signed-in person, who must be an active member. This is how
   [Microsoft 365 Copilot](/api/m365-copilot) connects.
 - **A sign-in token** (OAuth, available on request: ask your Valiance contact).
-  The client opens the Healthproximate sign-in page, the person picks one
-  organization to connect, and the client receives a token that expires after an
+  The client opens the Healthproximate sign-in page, the person picks the
+  organization to connect, or several of one hospital group, and the client receives a token that expires after an
   hour, works on the MCP server only, and stops working when the person leaves
-  the organization or is deactivated. No key is pasted into a config file.
+  any connected organization or is deactivated. No key is pasted into a config file.
 
 Whichever you use, the organization must have the **MCP server** feature on
-(`403 feature_not_enabled` otherwise). A call acts for exactly one organization:
-the key's own, the one the person connected at sign-in, or one the person
-belongs to inside the tenant's coverage. No tool
+(`403 feature_not_enabled` otherwise). A call acts for one organization:
+the key's own, or one the person belongs to inside the tenant's coverage. With a
+sign-in token it acts for every organization the person connected, and each of them
+must have the feature on. No tool
 argument can name another organization, and every tool is read-only.
 
 ## Redaction
