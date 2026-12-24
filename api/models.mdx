@@ -76,7 +76,14 @@ curl https://api.v2.healthproximate.com/api/v1/llm/chat/completions \
 ```
 
 `GET /api/v1/llm/models` returns the models your key can call, in the OpenAI
-list shape.
+list shape. Each entry also carries the model's limits: `context_window` (the
+most tokens it reads), `max_output_tokens` (the most `max_tokens` a request may
+ask for on this model) and, for the few models that have one,
+`min_output_tokens`. A limit we have not recorded is `null`, not a guess. The list
+also carries `max_tokens_ceiling`, the most `max_tokens` the route takes for any model (32,000). The
+Nova models write at most 10,000 tokens (AWS's model cards: "Max output tokens:
+10K"), so `max_tokens` above 10,000 on a Nova model is refused with `400`
+`max_tokens_above_maximum`.
 
 <Info>
   There is no region or routing parameter on the request. The model id
@@ -90,6 +97,7 @@ Tool calls work as described in [tool calling](/api/tool-calling).
 | Status | Code | Meaning |
 | --- | --- | --- |
 | `400` | `model_not_allowed` | The model is not on this page. Pick one that is. |
+| `400` | `max_tokens_above_maximum` | `max_tokens` is above the model's recorded output limit (`max_output_tokens` in `GET /api/v1/llm/models`). Send that or less. |
 | `429` | `spend_limit_reached` | Your spend allowance is used up. On the free plan this is the sandbox allowance. Contact us to raise it or to upgrade. |
 | `503` | — | The redaction engine is unavailable. The gateway fails closed. It does not send text that is not redacted. |
 
