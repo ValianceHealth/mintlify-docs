@@ -26,12 +26,20 @@ The request and response envelope is under **MCP** in the API Reference tab.
 
 ## Before you start
 
-Ask your Valiance contact to:
+Ask your Valiance contact to turn on the **MCP server** feature for your organization and to
+issue you an **API key with the `mcp` scope** (it starts `hpx_`). Valiance staff issue it; it
+expires after at most 90 days, so ask for the next one before then. A key without that scope,
+including a key with no scopes at all, is refused by the MCP server with `403 permission_denied`.
 
-1. turn on the **MCP server** feature for your organization, and
-2. issue an **API key with the `mcp` scope** (it starts `hpx_`). A key without
-   that scope, including a key with no scopes at all, is refused with
-   `403 permission_denied`.
+The key acts for **your organization only**, as the organization and not as a person. It
+reaches the tools that need no module, such as the ICD-11 tools, and the tools of the modules
+you ask Valiance to put on it (a case, analytics or cohort tool needs its module on the key; `get_case_details`, `count_cases` and the other Val AI tools need `val_ai`).
+The key is offered tools only while your organization holds the `api` contract (without it the
+tool list is empty, with no error) and has the `chat_api_calls` feature on, which it is by default
+(with it off, the catalog tools, ICD-11 included, are not offered).
+
+Besides the MCP server it can read `/api/v1/usage/`. Treat it like a database password and have an
+organization admin revoke it on the API keys page when its holder leaves.
 
 Keep the key in your environment, not in a file you commit:
 
@@ -149,7 +157,9 @@ after you listed the tools gets the same error. When that check cannot run (a
 brief outage), the call is the JSON-RPC error `-32603`
 `Access could not be checked. Try again.`: retry it.
 
-Results are redacted and capped at 50 KB before they reach your client. See
+Results are redacted and capped at 50 KB before they reach your client. A key is
+exempt from redaction only when Valiance issued it for a provider's client your
+organization has attested a BAA with; the name your client sends never counts. See
 [MCP security](/api/mcp-security).
 
 ## Skills

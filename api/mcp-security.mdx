@@ -54,19 +54,29 @@ client type, that your organization holds a signed Business Associate Agreement
 While the attestation is active, results sent to a client of that type are **not
 redacted**. The size cap and the audit record stay.
 
-| Client type | Which clients fall under it |
+| Client type | Which credentials fall under it |
 | --- | --- |
-| Microsoft 365 Copilot | Every call made with an Entra ID token |
-| Anthropic (Claude) | An API-key client whose MCP `clientInfo.name` starts with `claude`, ignoring case (Claude Code, Claude Desktop) |
-| OpenAI (ChatGPT, Codex) | An API-key client whose `clientInfo.name` starts with `codex`, `openai` or `chatgpt`, ignoring case |
+| Microsoft 365 Copilot | Every call made with an Entra ID token (Microsoft signed it for our app registration) |
+| Anthropic (Claude) | An API key that Valiance issued for Anthropic's client (Claude Code, Claude Desktop) |
+| OpenAI (ChatGPT, Codex) | An API key that Valiance issued for OpenAI's client |
 
-Any other client, Cursor included, is **always redacted**: there is no
-attestation for it. A client connected with a sign-in token is always redacted
-too, for now: an attestation does not yet cover sign-in clients.
+Which client a credential is rests on what Healthproximate issued or verified, never on
+what a client says about itself. An API key has no client identity of its own, so
+Valiance records the provider on the key when it issues it, and your organization
+tells us which client the key is for. A key issued without a provider is **always
+redacted**, whatever the organization attested and whatever name its client sends in
+`initialize` (`clientInfo.name`, which is recorded in the audit record and decides nothing).
+A person signed in with a Healthproximate login, and a client connected with a sign-in
+(OAuth) token, are always redacted too, for now.
 
-An API-key client is recognised by the name it sends in `initialize` (or, on a `2026-07-28` request, in `params._meta`), which is
-the client's own claim. An attestation therefore trusts your key holders to
-connect the client you attested, as you already trust them with the data.
+A key issued for a provider must expire within 90 days of its creation, and your
+organization's key list shows which keys are issued for a provider. **A key issued for a
+provider returns unredacted PHI to whoever holds it, from any client**: if one leaks,
+revoke it at once.
+
+An attestation still trusts your key holders to run a key only in the client it was issued for,
+as you already trust them with the data; the difference is that a client can no longer
+switch the redaction off by naming itself.
 
 There is no self-service screen for attestation yet. To attest, ask your
 Valiance contact: an admin of your Healthproximate organization then reviews and
@@ -99,7 +109,7 @@ Each `tools/call` writes one audit record:
 - the organization;
 - whether the caller was an API key, an Entra user or a signed-in person, and a
   hash of which one;
-- the client's name (`clientInfo.name`, from `initialize` or each `2026-07-28` request's `_meta`);
+- the client's name (`clientInfo.name`, from `initialize` or each `2026-07-28` request's `_meta`; the client's own claim, recorded and never used to decide redaction);
 - the tool and a hash of the case id it asked about;
 - the outcome, the size of the result sent, and whether it was redacted or cut.
 
