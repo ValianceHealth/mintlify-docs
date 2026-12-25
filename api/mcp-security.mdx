@@ -39,8 +39,13 @@ By default, every text block of every result is redacted before it is sent:
 
 - record ids, email addresses and IC numbers;
 - every numeric date;
-- phone numbers and runs of 6 or more digits;
+- phone numbers and runs of 6 or more digits, except the figures below;
 - people's names.
+
+Figures stay readable. A tool that answers with amounts, counts or statistics declares
+which fields hold them (`total_revenue`, `case_count`), and a JSON number in such a field
+is sent as it is. Text in the same field, and a long number in any other field, is
+still redacted.
 
 They arrive as placeholders such as `[DATE]` and `[NUMBER]`. OMOP concept ids and
 dates in a result read as placeholders too. Redaction fails closed: if the

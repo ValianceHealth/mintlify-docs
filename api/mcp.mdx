@@ -194,7 +194,7 @@ other `/api/v1/` budgets.
 | HTTP `401` | Missing or wrong key, or the `Authorization` header is not `Bearer hpx_...` |
 | HTTP `403` `permission_denied` | The key lacks the `mcp` scope |
 | HTTP `403` `feature_not_enabled` | The MCP server feature is off for your organization |
-| HTTP `403` `origin_not_allowed` | The request carried an `Origin` header (a browser page) that is not a Healthproximate origin. Requests with no `Origin`, such as CLI clients, are unaffected |
+| HTTP `403` `origin_not_allowed` | The request carried an `Origin` header (a browser page) that is neither a Healthproximate origin nor `https://claude.ai`. Requests with no `Origin`, such as CLI clients, are unaffected |
 | HTTP `429` | Over 60 calls a minute for this key |
 | HTTP `400`, JSON-RPC `-32700` | The body is not JSON |
 | HTTP `400`, JSON-RPC `-32022` | The client asked for an MCP protocol version the server does not speak; `data.supported` lists the ones it does (`2026-07-28`, and `2025-11-25` back to `2024-11-05` through `initialize`). Update the client |
