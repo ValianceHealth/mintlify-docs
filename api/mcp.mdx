@@ -149,6 +149,8 @@ an API tool's body fields sent outside `body` are refused with a line that says
 to put them inside it. A call to a tool that is not listed for you is the
 JSON-RPC error `-32602` `Unknown tool`; when one or more of your listed tools
 has a name close to the one you sent, `data.closest` names up to three of them.
+For a retired or chat-only tool name the message goes on after `Unknown tool`
+with the tools that replace it, or says that none does, so match it by its start.
 A failed result may carry `_meta.error_class`, a fixed code for the kind of
 failure (for example `refused_org_filter`, `db_42703` or `invalid_arguments`),
 never text from the result.
