@@ -99,6 +99,13 @@ redacted**, whatever the organization attested and whatever name its client send
 A person signed in with a Healthproximate login, and a client connected with a sign-in
 (OAuth) token, are always redacted too, for now.
 
+A token that Valiance's own agent runner (commander) holds for one run is not first party
+either. Its tool results go through the redaction described above, whatever the organization
+attested. A long digit run joined to a letter (`WIP0012345`) is left, and
+names are found only where the name detector is configured. The test
+`tests/mcp_server/test_mcp_run_redaction.py` pins that such a result is redacted and that its audit
+record says the client was not first party.
+
 A key issued for a provider must expire within 90 days of its creation, and your
 organization's key list shows which keys are issued for a provider. **A key issued for a
 provider returns unredacted PHI to whoever holds it, from any client**: if one leaks,
