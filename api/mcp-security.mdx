@@ -9,8 +9,8 @@ description: "What happens to every MCP tool result before it leaves Healthproxi
 
 A tool result leaves Healthproximate for an AI client your organization chose,
 not one we run. So every `tools/call` on the [MCP server](/api/mcp) passes three
-steps, in this order, whatever the tool and whatever the outcome: **redact**,
-**cap**, **audit**.
+steps, whatever the tool and whatever the outcome: **redact** and **cap** (the cap
+is checked before redaction and again after it), then **audit**.
 
 ## Who can call
 
@@ -19,7 +19,8 @@ steps, in this order, whatever the tool and whatever the outcome: **redact**,
 - **A Microsoft Entra ID access token** for the Healthproximate MCP app, with the
   `access_as_user` scope, from a tenant set up for Healthproximate SSO. The call
   acts as the signed-in person, who must be an active member. This is how
-  [Microsoft 365 Copilot](/api/m365-copilot) connects.
+  [Microsoft 365 Copilot](/api/m365-copilot) connects. It is not yet enabled on
+  the hosted service, so no Entra token is accepted there today.
 - **A sign-in token** (OAuth, available on request: ask your Valiance contact).
   The client opens the Healthproximate sign-in page, the person picks the
   organization to connect, or several of one hospital group, and the client receives a token that expires after an
@@ -39,18 +40,41 @@ By default, every text block of every result is redacted before it is sent:
 
 - record ids, email addresses and IC numbers;
 - every numeric date;
-- phone numbers and runs of 6 or more digits, except the figures below;
+- phone numbers and runs of 6 or more digits, except the figures and codes below;
 - people's names.
 
-Figures stay readable. A tool that answers with amounts, counts or statistics declares
-which fields hold them (`total_revenue`, `case_count`), and a JSON number in such a field
-is sent as it is. Text in the same field, and a long number in any other field, is
-still redacted.
+They arrive as placeholders such as `[DATE]` and `[NUMBER]`. Redaction fails closed: if the
+redaction engine errors, your client receives a placeholder, never the original text.
 
-They arrive as placeholders such as `[DATE]` and `[NUMBER]`. OMOP concept ids and
-dates in a result read as placeholders too. Redaction fails closed: if the
-redaction engine errors, your client receives a placeholder, never the original
-text.
+These are found wherever they stand in the text, at the start of a line inside a JSON string too
+(after an escaped line break, `\n`).
+
+Two kinds of value stay readable, because neither identifies a patient:
+
+- **Figures.** A tool that answers with amounts, counts or statistics declares which fields
+  hold them (`total_revenue`, `case_count`, a search's `similarity`), and a JSON number in
+  such a field is sent as it is.
+- **Vocabulary codes.** The OMOP vocabulary tools (`global_concept_*`) and
+  `global_drg_classify` declare the fields that hold a concept's id or code (`concept_id`,
+  `concept_code`, `concept_ids`, `parent_concept_id`, `parent_concept_code`,
+  `source_concept_id`, `primary_drg_concept_id`). An integer, or a string with no space and
+  at most 64 characters that is not a UUID or a date, in such a field is sent as it is. A
+  code names a concept that every patient with it shares, so it does not identify a person,
+  and the next tool takes it: a `concept_id` from `global_concept_search` can be passed to
+  `global_concept_ancestors`.
+
+Nothing from your organization's data is kept this way. Codes may be declared only on the
+vocabulary tools, which read no organization's records, and on `global_drg_classify`,
+which reads only its organization's grouper settings; a check in Valiance's test suite
+refuses a declaration anywhere else. A tool over your cases, `global_entity_search`
+included, still shows its ids as `[ID]`. Text is redacted even in a declared field, and so
+is every key: an answer keyed by an organization's or a case's id shows `[ID]#1`,
+`[ID]#2`, one entry for each. A markdown answer (`response_format=llm`) has no fields, so
+its long numbers stay hidden; ask for JSON to read codes. If redaction changes the shape
+of a result, nothing is kept and the whole result is redacted plainly.
+
+A JSON result stays JSON: a long number in a field that is not declared arrives as a
+quoted placeholder (`"[NUMBER]"`, `"[PHONE]"`, `"[IC]"`).
 
 ## Attestation
 
@@ -93,9 +117,20 @@ be accepted again.
 
 ## Size cap
 
-Each tool result is capped at **50 KB** of text, counted after redaction, so the cut
-never splits an identifier. A longer result is cut and ends with a line asking
-the assistant to narrow the question (one case, a shorter window, fewer codes).
+Each tool result is capped at **50 KB** of text, checked before redaction and
+again after it. A result over the cap is never cut: it is withheld, and none of it
+reaches the assistant. The assistant gets an error result in its place. Its first
+line and first fields say the result was withheld, that the tool ran, the result's
+size and the cap, and `narrow_with` says what to ask for instead (an API tool's own
+size arguments; for any other tool, fewer items in one call or a shorter window). A result over the cap
+before redaction is never redacted, because none of it is sent. Redaction can make
+a result longer, so a result under the cap before it can still be withheld after it.
+
+An API tool's reply has a smaller cap of its own: a body over **20,000 characters**
+is withheld the same way, before anything is redacted.
+
+A cut answer would mislead. A cut list reads as the whole list, and a cut JSON answer
+no longer parses, so the figures in it could not be kept unredacted.
 
 Skill files are never cut. Each is at most **256 KiB**, and a skill at most 16 MiB.
 `resources/read` returns a file whole. `global_skill_get`, a tool, keeps the 50 KB
@@ -117,7 +152,11 @@ Each `tools/call` writes one audit record:
   hash of which one;
 - the client's name (`clientInfo.name`, from `initialize` or each `2026-07-28` request's `_meta`; the client's own claim, recorded and never used to decide redaction);
 - the tool and a hash of the case id it asked about;
-- the outcome, the size of the result sent, and whether it was redacted or cut.
+- the outcome, the size of the result sent and its size before and after
+  redaction, whether it was redacted, and whether it was withheld for its size;
+- when redaction could not keep a tool's declared figures and codes and redacted
+  the whole result as text, why (`redaction_fallback`: `prepare_error`,
+  `parse_error`, `shape_mismatch` or `engine_sentinel`; `null` otherwise).
 
 Never the arguments' text and never the result. Ask your Valiance contact for
 your organization's records.
