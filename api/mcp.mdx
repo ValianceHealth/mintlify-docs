@@ -1,6 +1,6 @@
 ---
 title: "MCP server"
-description: "Connect Claude Code, Codex, Cursor or Microsoft 365 Copilot to Healthproximate's read-only case, DRG and coding tools."
+description: "Connect Claude Code, Codex or Cursor to Healthproximate's read-only case, DRG and coding tools."
 ---
 
 {/* The source of this page is docs/api/mcp.mdx in healthproximate.
@@ -17,8 +17,10 @@ https://api.v2.healthproximate.com/api/v1/mcp/
 ```
 
 Any MCP client that speaks **Streamable HTTP** can use it. This page covers Claude
-Code, Codex CLI and Cursor. Microsoft 365 Copilot users sign in with their work
-account instead of a key: see [Microsoft 365 Copilot](/api/m365-copilot).
+Code, Codex CLI and Cursor. Microsoft 365 Copilot is not yet enabled on the hosted
+service: it needs a Microsoft Entra app registration and two server settings. Once
+enabled, its users sign in with their work account instead of a key: see
+[Microsoft 365 Copilot](/api/m365-copilot).
 
 The server is stateless: each request is one JSON-RPC 2.0 message, answered as
 `application/json`. There is no SSE stream and no session, and a `GET` is `405`.
@@ -120,7 +122,10 @@ description and exact input schema. Most tools belong to a module (Val AI for
 module and you have been given it. The platform tools (MS-DRG grouping, OMOP
 lookups and procedure search) need no module when you sign in as a person. An
 API key needs your organization's API module for every tool, and reaches only
-the modules the key names. Such a tool takes the API's path and query
+the modules the key names. A tool that needs more than its module (PROM
+results need PROMs released to your organization, the KPI board needs Snapshot
+access) is listed only when your call could be allowed; calling it anyway
+answers the API's `403`. Such a tool takes the API's path and query
 parameters as arguments and its JSON request body as `body`, and answers
 `{status, body}`, where `body` is the API's own response and a `status` of `400`
 or more is the API's error, whose body names what to fix. For example,
@@ -139,7 +144,7 @@ The tools that are not an API read are:
 | --- | --- | --- |
 | `get_case_details` | One case's clinical and financial summary: age, length of stay, procedure, diagnosis, key financial figures, and its coding (DRG, ICD-10-CM diagnoses, procedure codes). | `case_id` **required** (case UUID or hospital case number); `metric`: `cost`, `revenue`, `profit` or `margin` |
 | `open_cases` | Changes the filters on the person's Case Explorer page, opening it when they are elsewhere, and answers how many cases they match. A chat client shows the change; others only get the count. Writes nothing. | `add`: column filters (`column_id`, `operator`, `field_value`); `remove`: column ids to clear; `logic`: `AND` or `OR`; `query`: a case query tree (see `get_case_query_fields`) |
-| `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. | `add`: column filters; `query`: a case query tree |
+| `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. With no filter, every case the Case Explorer lists. | `add`: column filters; `query`: a case query tree |
 | `get_case_query_fields` | The fields, operators and value kinds a case query tree may use. | none |
 
 A tool's own failure (a case or procedure not found in your organization, or
@@ -159,10 +164,21 @@ after you listed the tools gets the same error. When that check cannot run (a
 brief outage), the call is the JSON-RPC error `-32603`
 `Access could not be checked. Try again.`: retry it.
 
-Results are redacted and capped at 50 KB before they reach your client. A key is
+Results are redacted and capped at 50 KB before they reach your client. A result over
+the cap, before or after redaction, is never cut: it is withheld. You get an error
+result, `_meta.error_class` `body_withheld`, whose first line says so. Its fields come
+flags first: `body_withheld`, `request_ran`, an API tool's `status`, the size and the
+`limit`, then `narrow_with`, what to ask for instead. An API tool's reply has a smaller
+cap, 20,000 characters, and is withheld the same way. Its `narrow_with` names the tool's
+own size arguments, and `response_format: "llm"` where the tool takes it. A key is
 exempt from redaction only when Valiance issued it for a provider's client your
-organization has attested a BAA with; the name your client sends never counts. See
-[MCP security](/api/mcp-security).
+organization has attested a BAA with; the name your client sends never counts.
+Redaction keeps two kinds of value, because neither identifies a patient: the figures a
+tool declares (amounts, counts, scores), and the vocabulary codes the OMOP tools and
+`global_drg_classify` return (`concept_id`, `concept_code`), so an id one tool returns can
+be passed to the next. Nothing from your organization's data is kept: codes are declared
+only on tools that read no organization's records, and text and keys are always
+redacted. See [MCP security](/api/mcp-security#redaction).
 
 ## Skills
 

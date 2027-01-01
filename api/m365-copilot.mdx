@@ -1,11 +1,19 @@
 ---
 title: "Microsoft 365 Copilot"
-description: "Install the Val agent in your Microsoft 365 tenant so Copilot users can ask Healthproximate questions with their work account."
+description: "Not yet enabled on the hosted service: how the Val agent for Microsoft 365 Copilot is installed and used once it is."
 ---
 
 {/* The source of this page is docs/api/m365-copilot.mdx in healthproximate.
     sync-commercial-docs.yml copies it here. Edit it there, not here.
     Valiance's own setup (Entra app, package build) is docs/api/m365-copilot-agent.md. */}
+
+<Warning>
+Microsoft 365 Copilot is **not yet enabled** on the hosted service, so the steps
+below do not work there today. Enabling it needs Valiance to register the
+Microsoft Entra application for Val and to set two server settings,
+`MCP_ENTRA_AUDIENCE` and `MCP_ENTRA_CLIENT_ID`. Ask your Valiance contact before
+you start. The rest of this page describes how the connection works once it is on.
+</Warning>
 
 Val reaches Microsoft 365 Copilot as a **declarative agent**. Its one action is
 the [Healthproximate MCP server](/api/mcp), and users sign in with their work
@@ -80,7 +88,8 @@ capabilities to the package; Valiance's build refuses a package that has any.
 Copilot sees what the MCP server sends, after the server's PHI layer. By
 default every result is **redacted**: names, IC numbers, phone numbers, dates
 and long digit runs reach Copilot as placeholders such as `[DATE]` and
-`[NUMBER]`. Results are unredacted for Copilot only after an admin of your
+`[NUMBER]`, except the figures and vocabulary codes a tool declares
+([MCP security](/api/mcp-security#redaction)). Results are unredacted for Copilot only after an admin of your
 Healthproximate organization attests that your organization holds a BAA with
 Microsoft covering Microsoft 365 Copilot. See
 [MCP security](/api/mcp-security#attestation).
