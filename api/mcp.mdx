@@ -126,7 +126,7 @@ the modules the key names. A tool that needs more than its module (PROM
 results need PROMs released to your organization, the KPI board needs Snapshot
 access) is listed only when your call could be allowed; calling it anyway
 answers the API's `403`. Such a tool takes the API's path and query
-parameters as arguments and its JSON request body as `body`, and answers
+parameters as arguments and its JSON request body as `body` (its description says so), and answers
 `{status, body}`, where `body` is the API's own response and a `status` of `400`
 or more is the API's error, whose body names what to fix. For example,
 `global_drg_classify` takes
@@ -144,11 +144,14 @@ The tools that are not an API read are:
 | --- | --- | --- |
 | `get_case_details` | One case's clinical and financial summary: age, length of stay, procedure, diagnosis, key financial figures, and its coding (DRG, ICD-10-CM diagnoses, procedure codes). | `case_id` **required** (case UUID or hospital case number); `metric`: `cost`, `revenue`, `profit` or `margin` |
 | `open_cases` | Changes the filters on the person's Case Explorer page, opening it when they are elsewhere, and answers how many cases they match. A chat client shows the change; others only get the count. Writes nothing. | `add`: column filters (`column_id`, `operator`, `field_value`); `remove`: column ids to clear; `logic`: `AND` or `OR`; `query`: a case query tree (see `get_case_query_fields`) |
-| `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. With no filter, every case the Case Explorer lists. | `add`: column filters; `query`: a case query tree |
+| `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. With no filter, every case the Case Explorer lists. | `add`: column filters only (`column_id`, `operator`, `field_value`); `query`: a case query tree only (`field`, `op`, `value`, or `all`, `any`, `not`). The two are different languages: a column filter in `query`, or a tree node in `add`, is refused |
 | `get_case_query_fields` | The fields, operators and value kinds a case query tree may use. | none |
 
 A tool's own failure (a case or procedure not found in your organization, or
 invalid arguments) is a normal result with `isError: true` and a fixed message.
+A filter `open_cases` or `count_cases` refuses (a shape, a column or a value it
+cannot use) carries `_meta.error_class: "invalid_arguments"`, as every other
+refused argument does.
 An argument the tool does not take is refused with the names it does take, and
 an API tool's body fields sent outside `body` are refused with a line that says
 to put them inside it. A call to a tool that is not listed for you is the

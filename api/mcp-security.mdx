@@ -151,6 +151,7 @@ Each `tools/call` writes one audit record:
 - whether the caller was an API key, an Entra user or a signed-in person, and a
   hash of which one;
 - the client's name (`clientInfo.name`, from `initialize` or each `2026-07-28` request's `_meta`; the client's own claim, recorded and never used to decide redaction);
+- the run, for a call a Valiance agent run makes with its own run token (`run_id`); `null` for an API key, an Entra user or a signed-in person. It comes from the token's verified binding to the run, never from an argument, so a client cannot write one. Each skill read of a run carries the same `run_id`;
 - the tool and a hash of the case id it asked about;
 - the outcome, the size of the result sent and its size before and after
   redaction, whether it was redacted, and whether it was withheld for its size;
