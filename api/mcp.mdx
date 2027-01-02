@@ -143,6 +143,7 @@ The tools that are not an API read are:
 | Tool | What it answers | Inputs |
 | --- | --- | --- |
 | `get_case_details` | One case's clinical and financial summary: age, length of stay, procedure, diagnosis, key financial figures, and its coding (DRG, ICD-10-CM diagnoses, procedure codes). | `case_id` **required** (case UUID or hospital case number); `metric`: `cost`, `revenue`, `profit` or `margin` |
+| `get_case_clinical_context` | The text a case is coded from, for a case of any encounter type (inpatient, outpatient, emergency): the case row's clinical text (pre- and post-op diagnosis, operative note, post-op notes and orders, clinic notes, notes extract), every case note (newest first) and the supply lines (item, billing group, quantity). No amounts and none of the case's recorded codes. A long case comes in pages. | `case_id` **required** (case UUID or hospital case number); `page`: a whole number from 1 (default 1) |
 | `open_cases` | Changes the filters on the person's Case Explorer page, opening it when they are elsewhere, and answers how many cases they match. A chat client shows the change; others only get the count. Writes nothing. | `add`: column filters (`column_id`, `operator`, `field_value`); `remove`: column ids to clear; `logic`: `AND` or `OR`; `query`: a case query tree (see `get_case_query_fields`) |
 | `count_cases` | How many of your organization's cases match a filter, with up to 50 case ids, without changing any page. With no filter, every case the Case Explorer lists. | `add`: column filters only (`column_id`, `operator`, `field_value`); `query`: a case query tree only (`field`, `op`, `value`, or `all`, `any`, `not`). The two are different languages: a column filter in `query`, or a tree node in `add`, is refused |
 | `get_case_query_fields` | The fields, operators and value kinds a case query tree may use. | none |
@@ -166,6 +167,8 @@ Each call is checked again, so a tool whose module you lost
 after you listed the tools gets the same error. When that check cannot run (a
 brief outage), the call is the JSON-RPC error `-32603`
 `Access could not be checked. Try again.`: retry it.
+
+`get_case_clinical_context` keeps a long case under that cap by paging it: a page is at most 32 KB, and when a case has more than one page the page starts with `Page N of M (version V). Call again with page=N+1 for the rest.` (the last page: `Page M of M (version V).`). `V` is a short fingerprint of the whole text: if it differs between two reads, the case changed in between and the pages no longer line up, so read from `page=1` again. Each call returns one page, so no reply carries more than one. A page ends at a line end; a line longer than a page (rare) continues on the next page, cut at a space where one fits. A page past the last is an error result that names the last page. A case in another organization, or outside your member scope, answers `page=2` as it answers `page=1`: not found.
 
 Results are redacted and capped at 50 KB before they reach your client. A result over
 the cap, before or after redaction, is never cut: it is withheld. You get an error

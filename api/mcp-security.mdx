@@ -101,7 +101,14 @@ A person signed in with a Healthproximate login, and a client connected with a s
 
 A token that Valiance's own agent runner (commander) holds for one run is not first party
 either. Its tool results go through the redaction described above, whatever the organization
-attested. A long digit run joined to a letter (`WIP0012345`) is left, and
+attested, with three exceptions that only a run has. An answer that Healthproximate wrote itself
+(option keys, ids, counts and probabilities, never text from an email) is sent as it is. The text of
+what the run was started for (one email, or one insurer request with the notes of the visit staff
+confirmed for it) is sent unredacted only where Valiance has switched that on; it is off by default. And
+`rcm_case_evidence`, which reads that confirmed visit, always sends four fields as they are: each note's
+id (`sources.source`), each source's day (`sources.date`), and the visit's days of admission and discharge
+(`visit.admitted`, `visit.discharged`). Each must have the shape of a note id or a day, or it is redacted
+too; the notes' titles and text, and the visit's own id, are redacted. A long digit run joined to a letter (`WIP0012345`) is left, and
 names are found only where the name detector is configured. The test
 `tests/mcp_server/test_mcp_run_redaction.py` pins that such a result is redacted and that its audit
 record says the client was not first party.
